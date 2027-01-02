@@ -4,16 +4,17 @@
 >
 > **不切换 UEFI、不修改 BIOS/ESP/BootOrder，也不需要 UEFI loader。**
 >
-> 当前版本：**v1.1.0**（2026-12-31）｜[下载最新版本](https://github.com/renminos/50HX_unlock_hiveos/releases/latest)
+> 当前版本：**v1.2.0**（2027-01-02）｜[下载最新版本](https://github.com/renminos/50HX_unlock_hiveos/releases/latest)
 
 ## 支持环境
 
 | `uname -r` | NVIDIA 驱动 | 替换的模块 | 实测环境 | 实测结果 |
 | --- | --- | --- | --- | --- |
 | `6.10.0-hiveos` | `610.43.03` | 5 个模块（`nvidia*.ko`） | Legacy BIOS，8×CMP 50HX | 7 PASS + 1 NOOP；CUDA **448 → 496 SM**；约 **740.5 TH/s** |
+| `6.6.0-hiveos` | `610.43.03` | 仅 `nvidia.ko` | Legacy BIOS，8×CMP 50HX | 7 PASS + 1 NOOP；CUDA **448 → 484 SM**；无致命日志/Xid |
 | `6.1.0-hiveos` | `610.43.03` | 仅 `nvidia.ko` | UEFI，8×CMP 50HX | 8 PASS + 0 NOOP；CUDA **448 → 514 SM**；约 **808–814 TH/s**；热重启复测通过 |
 
-- `6.1.0-hiveos` 只替换 `nvidia.ko`，原有的 `nvidia-uvm.ko`、`nvidia-modeset.ko`、`nvidia-drm.ko`、`nvidia-peermem.ko` 保持不动；`6.10.0-hiveos` 使用之前验证过的 5 模块集。
+- `6.1.0-hiveos` / `6.6.0-hiveos` 只替换 `nvidia.ko`，原有的 `nvidia-uvm.ko`、`nvidia-modeset.ko`、`nvidia-drm.ko`、`nvidia-peermem.ko` 保持不动；`6.10.0-hiveos` 使用之前验证过的 5 模块集。
 - 目标硬件为 CMP 50HX（`10de:1e09`），模块布局为 `/lib/modules/<内核>/updates/dkms/`，原驱动需为 pearlfortune stockflow 方案。
 - **只支持上表中的内核与驱动版本**。脚本按 `uname -r` 自动选包；其他内核/驱动会被明确拒绝，不会写入任何模块。其他版本需要自行按 payload 内源码重新构建并在真机验证。
 
@@ -22,13 +23,13 @@
 | 文件 | 说明 |
 | --- | --- |
 | `cmp50hx-legacy-unlock.sh` | 入口脚本：`install` / `rollback` / `status` / `verify` / `matrix` |
-| `cmp50hx-legacy-driver.tar.gz` | payload：两套内核模块、检查/诊断工具、源码/补丁与构建说明 |
+| `cmp50hx-legacy-driver.tar.gz` | payload：三套内核模块、检查/诊断工具、源码/补丁与构建说明 |
 | `SHA256SUMS.txt` | 上述两个发布文件的 SHA-256 |
 | `README.md` | 本说明 |
 
 Payload 内部主要目录：
 
-- `modules/6.1.0-hiveos/`、`modules/6.10.0-hiveos/`：对应内核的 Variant B 模块；
+- `modules/6.1.0-hiveos/`、`modules/6.6.0-hiveos/`、`modules/6.10.0-hiveos/`：对应内核的 Variant B 模块；
 - `tools/cmp50hx_legacy_check.py`、`tools/tpc_edit.py`：`status`/`verify`/`matrix` 使用的检查与诊断工具；
 - `source/`：Variant B 最终源码、补丁、`BUILD_NOTES.txt`；
 - `MANIFEST.txt`、`SHA256SUMS.txt`：payload 版本、模块哈希与实测摘要。
@@ -45,10 +46,10 @@ chmod +x cmp50hx-legacy-unlock.sh
 sha256sum -c SHA256SUMS.txt
 ```
 
-当前 v1.1.0 校验值（也可直接核对 `SHA256SUMS.txt`）：
+当前 v1.2.0 校验值（也可直接核对 `SHA256SUMS.txt`）：
 
-- `cmp50hx-legacy-unlock.sh`（21,175 B）：`7f1bae1504729a81471bc2081ca9fb49f849476376840b2a762deb09d5d1b720`
-- `cmp50hx-legacy-driver.tar.gz`（25,514,617 B）：`fe967266354c990919f5c858e55f3d4899398b673ccf072eea1b0ec270c3c8e0`
+- `cmp50hx-legacy-unlock.sh`（21,340 B）：`3c6e67c296e3ecd5843e2294b6dcd73946b7b23aa488059f47e4c2669bdfa267`
+- `cmp50hx-legacy-driver.tar.gz`（37,720,932 B）：`34c5cd6bd77d4a4f68c6fdbb082032d6dadcf2546794e83c19b12fc1ede13787`
 
 两个文件必须放在同一目录下；脚本会校验 tar 的 SHA-256 与 payload 内部清单。
 
@@ -112,6 +113,15 @@ sudo ./cmp50hx-legacy-unlock.sh help
 
 总 SM = **514**；`verify` 27/27 PASS。8 张卡均解锁到 60–70 SM（`FEAT/DBG/FSPLM=0xffffffff`、`EN_SW=1`、`PRIVKEY=0`、`SFK=0`），无 Xid / `RmInitAdapter failed` / `POST_FWSEC_COMMIT_FAIL`。
 
+### 6.6.0-hiveos 实测图（Legacy BIOS，8 卡）
+
+```text
+0000:01:00.0=60  0000:03:00.0=58  0000:04:00.0=60  0000:05:00.0=66
+0000:06:00.0=58  0000:07:00.0=56  0000:08:00.0=66  0000:09:00.0=60
+```
+
+总 SM = **484**（448 → 484，+36）；`verify` 26/26 PASS。7 卡门全开并解锁（`FEAT/DBG/FSPLM=0xffffffff`、`EN_SW=1`、`PRIVKEY=0`、`SFK=0`）；`07:00.0` 没有健康 `[OFF]` TPC，保持 56 SM（NOOP，门/安全状态未改），属正常结果。该测试机没有运行矿工，未测算力；`rollback` 恢复与重新安装验证通过。
+
 ### 6.10.0-hiveos 实测图（Legacy BIOS，8 卡）
 
 ```text
@@ -143,7 +153,7 @@ sudo ./cmp50hx-legacy-unlock.sh rollback
 sudo reboot
 ```
 
-重启后原 stockflow 驱动加载，TPC 解锁为易失状态而丢失，SM 回到基线（两种内核均为 56/卡起）。`rollback --reboot` 可在恢复后立即重启。
+重启后原 stockflow 驱动加载，TPC 解锁为易失状态而丢失，SM 回到基线（三种内核均为 56/卡起）。`rollback --reboot` 可在恢复后立即重启。
 
 如果状态文件或脚本丢失，也可以手工恢复：
 
@@ -160,10 +170,11 @@ sudo reboot
 
 ## 风险与已知限制
 
-- **仅限已测试范围**：目前只在 `6.1.0-hiveos` / `6.10.0-hiveos` + `610.43.03` + stockflow 上验证；其他内核或驱动版本必须重新构建模块并真机验证，禁止混用不同内核的 `.ko`。当前脚本会拒绝不在支持列表中的内核/驱动。
+- **仅限已测试范围**：目前只在 `6.1.0-hiveos` / `6.6.0-hiveos` / `6.10.0-hiveos` + `610.43.03` + stockflow 上验证；其他内核或驱动版本必须重新构建模块并真机验证，禁止混用不同内核的 `.ko`。当前脚本会拒绝不在支持列表中的内核/驱动。
 - **易失解锁**：每次整机重启都会重新执行；不要使用 S3 睡眠（不经过完整重启，可能因 TPC 拓扑变化导致唤醒问题）。
 - **6.1.0 的 V551 基线**：6.1.0 模块使用公开的 stockflow V551 补丁重建；原机原厂驱动还带有 V552 冷重启重试标记。本包已完成两轮启动、`verify`、挖矿与回滚/重装验证，但未覆盖所有极端冷/热重启路径。如遇 stockflow 重试类问题，请先回滚并重启，等待更新基线后再试。
 - **6.10.0 热重启个例**：在一台 UEFI + 6.10.0 的测试机上曾观察到热重启后个别卡门状态/TPC 状态未复位，导致该卡 V67 失败。本包不内置 pre-agent FLR 服务；遇到时先完全断电冷启动，或对相应 `10de:1e09` 卡执行 PCI FLR 后再加载驱动。6.1.0 的 UEFI 测试机热重启复测正常，但不同主板/卡槽表现可能不同。
+- **6.6.0 测试范围**：目前只在 `hive5329`（Legacy BIOS、8×CMP 50HX）完成安装、重启、`verify`、回滚/重装验证；该机没有运行矿工，未测算力，也未做多机与长期稳定性观察。
 - **尚未做长期稳定性测试**：目前只有启动与挖矿起始阶段的实测。请自行观察温度、算力与 Xid；如出现 Xid，先排查超频/功耗，必要时 `rollback` + 重启回到原始 stockflow 驱动。
 - **只解锁健康 `[OFF]` TPC**：不触碰 `[DEF]`；不同卡可解锁数量不同，NOOP 属正常现象。
 - **风险自担**：修改内核驱动与 GPU 行为可能导致系统不稳定、驱动异常或失去保修；请仅在自有或获授权的设备上使用，并在操作前确认已做好备份、具备现场恢复条件。本项目不提供任何明示或暗示的担保，不对数据丢失、硬件损坏或收益损失负责。
@@ -172,7 +183,7 @@ sudo reboot
 ## 常见问题
 
 **Q：`install` 报“当前内核不在本包支持列表”？**
-A：本包只带已编译好的 `6.1.0-hiveos` 与 `6.10.0-hiveos` 模块。请使用支持的内核，或按 `payload/source/BUILD_NOTES.txt` 在目标内核上重新构建并验证后再发布。
+A：本包只带已编译好的 `6.1.0-hiveos`、`6.6.0-hiveos` 与 `6.10.0-hiveos` 模块。请使用支持的内核，或按 `payload/source/BUILD_NOTES.txt` 在目标内核上重新构建并验证后再发布。
 
 **Q：`install` 报“当前 nvidia.ko 不像 pearlfortune stockflow 驱动”？**
 A：本包面向 stockflow 驱动。请先确认机器原驱动确为 stockflow；`--force` 仅用于你已确认风险的情况，不建议在普通官方驱动或其他魔改驱动上强行安装。
@@ -188,6 +199,7 @@ A：可以，但前提是内核/驱动完全匹配、原驱动为 stockflow，�
 
 ## 版本记录
 
+- **v1.2.0（2027-01-02）**：新增 `6.6.0-hiveos` 的 `nvidia.ko` 模块集（仅替换 `nvidia.ko`），脚本自动选包；在 8×CMP 50HX 测试机上验证安装、重启、`verify` 26/26 PASS、回滚/重装。6.1.0 与 6.10.0 模块集不变。
 - **v1.1.0（2026-12-31）**：新增 `6.1.0-hiveos` 的 `nvidia.ko` 模块集，脚本按 `uname -r` 自动选包；新增 6.1.0 的备份/回滚/校验路径。6.10.0 沿用 1.0 的五模块集。
 - **v1.0.0（2026-12-30）**：首个内核驱动版（仅 `6.10.0-hiveos`，5 模块，CUDA 496 SM）。
 

@@ -8,7 +8,7 @@
 #                                 source)
 #
 # The launcher selects the module set matching `uname -r` and the NVIDIA driver
-# version.  Supported in this release: 6.1.0-hiveos 6.10.0-hiveos (driver 610.43.03).
+# version.  Supported in this release: 6.1.0-hiveos 6.10.0-hiveos 6.6.0-hiveos (driver 610.43.03).
 set -euo pipefail
 
 PROG="$(basename "${BASH_SOURCE[0]}")"
@@ -16,10 +16,10 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$SELF_DIR/$(basename "${BASH_SOURCE[0]}")"
 TAR_NAME="cmp50hx-legacy-driver.tar.gz"
 TAR="$SELF_DIR/$TAR_NAME"
-EXPECTED_TAR_SHA256="fe967266354c990919f5c858e55f3d4899398b673ccf072eea1b0ec270c3c8e0"
+EXPECTED_TAR_SHA256="34c5cd6bd77d4a4f68c6fdbb082032d6dadcf2546794e83c19b12fc1ede13787"
 TARGET_DRIVER="610.43.03"
-SUPPORTED_KERNELS="6.1.0-hiveos 6.10.0-hiveos"
-RELEASE_VERSION="1.1.0"
+SUPPORTED_KERNELS="6.1.0-hiveos 6.10.0-hiveos 6.6.0-hiveos"
+RELEASE_VERSION="1.2.0"
 STATE_FILE="${CMP50HX_LEGACY_STATE:-/root/cmp50hx-legacy-unlock-state.json}"
 BACKUP_ROOT="${CMP50HX_LEGACY_BACKUP_ROOT:-/root/50hx-legacy-unlock-backup}"
 WORK_ROOT="${CMP50HX_LEGACY_WORK_ROOT:-/var/lib/cmp50hx-legacy-unlock}"
@@ -33,7 +33,7 @@ CMP 50HX kernel-driver SM/TPC 解锁安装器（多内核 HiveOS；不切 UEFI/�
 
 用法: sudo ./cmp50hx-legacy-unlock.sh <命令> [选项]
 
-本包支持的内核: 6.1.0-hiveos 6.10.0-hiveos（NVIDIA 610.43.03）。安装时按
+本包支持的内核: 6.1.0-hiveos 6.10.0-hiveos 6.6.0-hiveos（NVIDIA 610.43.03）。安装时按
 `uname -r` 自动选择对应模块集；不支持的内核/驱动会被明确拒绝，不会写入
 任何模块。
 
@@ -59,9 +59,9 @@ CMP 50HX kernel-driver SM/TPC 解锁安装器（多内核 HiveOS；不切 UEFI/�
 
 说明:
   * 目标环境：NVIDIA 610.43.03 + CMP 50HX（10de:1e09）+ pearlfortune
-    stockflow 驱动。内核支持列表：6.1.0-hiveos 6.10.0-hiveos。
-  * 模块集按内核分别构建：6.10.0-hiveos 含 5 个模块（244 实测）；6.1.0-hiveos
-    含 nvidia.ko（其余原厂模块保持不变）。
+    stockflow 驱动。内核支持列表：6.1.0-hiveos 6.10.0-hiveos 6.6.0-hiveos。
+  * 模块集按内核分别构建：6.10.0-hiveos 含 5 个模块（244 实测）；6.1.0-hiveos 与
+    6.6.0-hiveos 含 nvidia.ko（其余原厂模块保持不变）。
   * 本工具完全不修改 BIOS/UEFI、ESP 或 BootOrder；此前若在 ESP 上 stage
     过 UEFI loader，本工具也不会触碰。
   * 解锁是易失的：每次整机重启由驱动自动重新执行；不要用 S3 睡眠。
@@ -114,6 +114,7 @@ known_stockflow_sha() {
     case "$1" in
         6.1.0-hiveos) echo "68b26d6d64c752b56713c9740cc38dc86b444fe3f760c9b53824257d8f279ad0" ;;
         6.10.0-hiveos) echo "a5646c0307a78c3ec1dd636d24abe784d6cee2c831f8caf378ae8ce20ed66da1" ;;
+        6.6.0-hiveos) echo "d8193f383042a89b8c11da459b45c7804e4b6d029d2dbb249be2f3c2493b21e1" ;;
         *) echo "" ;;
     esac
 }
@@ -248,7 +249,7 @@ cmd_install() {
     ensure_kernel_supported
     command -v depmod >/dev/null 2>&1 || die "缺少 depmod。"
     command -v modinfo >/dev/null 2>&1 || die "缺少 modinfo。"
-    [ -d "$MODDIR" ] || die "找不到 $MODDIR；本机驱动目录布局不匹配（期望 6.1.0/6.10.0 HiveOS updates/dkms 布局）。"
+    [ -d "$MODDIR" ] || die "找不到 $MODDIR；本机驱动目录布局不匹配（期望受支持的 HiveOS updates/dkms 布局）。"
     [ -f "$MODDIR/nvidia.ko" ] || die "找不到当前 $MODDIR/nvidia.ko。"
 
     ensure_payload
